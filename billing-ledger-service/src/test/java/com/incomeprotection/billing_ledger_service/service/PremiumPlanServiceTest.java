@@ -14,9 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -33,16 +31,16 @@ class PremiumPlanServiceTest {
     @Mock
     private PremiumPlanRepository premiumPlanRepository;
 
-    @Spy
-    private PremiumPlanMapper premiumPlanMapper = new PremiumPlanMapper();
+    private final PremiumPlanMapper premiumPlanMapper = new PremiumPlanMapper();
 
-    @InjectMocks
     private PremiumPlanServiceImpl premiumPlanService;
 
     private PremiumPlan samplePlan;
 
     @BeforeEach
     void setUp() {
+        premiumPlanService = new PremiumPlanServiceImpl(premiumPlanRepository, premiumPlanMapper);
+
         samplePlan = new PremiumPlan(
                 "TEST_PLAN",
                 "Test Shield Plan",

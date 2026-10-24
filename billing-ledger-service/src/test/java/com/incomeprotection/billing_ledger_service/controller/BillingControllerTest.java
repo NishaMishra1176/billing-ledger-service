@@ -50,11 +50,11 @@ class BillingControllerTest {
     @Mock
     private LedgerService ledgerService;
 
-    @InjectMocks
     private BillingController billingController;
 
     @BeforeEach
     void setUp() {
+        billingController = new BillingController(premiumPlanService, billingPaymentService, ledgerService);
         mockMvc = MockMvcBuilders.standaloneSetup(billingController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

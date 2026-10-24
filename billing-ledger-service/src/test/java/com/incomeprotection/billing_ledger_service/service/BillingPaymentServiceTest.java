@@ -14,9 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -41,10 +39,8 @@ class BillingPaymentServiceTest {
     @Mock
     private LedgerService ledgerService;
 
-    @Spy
-    private PaymentMapper paymentMapper = new PaymentMapper();
+    private final PaymentMapper paymentMapper = new PaymentMapper();
 
-    @InjectMocks
     private BillingPaymentServiceImpl billingPaymentService;
 
     private PaymentRequest validSuccessRequest;
@@ -52,6 +48,9 @@ class BillingPaymentServiceTest {
 
     @BeforeEach
     void setUp() {
+        billingPaymentService = new BillingPaymentServiceImpl(
+                paymentRepository, premiumPlanRepository, ledgerEntryRepository, ledgerService, paymentMapper);
+
         validSuccessRequest = new PaymentRequest(
                 101L,
                 1L,

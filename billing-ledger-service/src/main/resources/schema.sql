@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Schema DDL for Billing & Ledger Service
--- Database: income_protection_db
+-- Database: billing_ledger_db
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS premium_plans (
