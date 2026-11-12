@@ -12,5 +12,13 @@ public interface LedgerService {
 
     List<LedgerEntryResponse> getLedgerEntriesByUserId(Long userId);
 
+    List<LedgerEntryResponse> getLedgerEntriesByUserId(Long userId, Long authUserId, boolean isAdmin);
+
     LedgerEntryResponse getLedgerEntryByTransactionId(String transactionId);
+
+    LedgerEntryResponse getLedgerEntryByTransactionId(String transactionId, Long authUserId, boolean isAdmin);
+
+    LedgerEntryResponse getLedgerEntryByEntryId(String entryId, Long authUserId, boolean isAdmin);
+
+    List<LedgerEntryResponse> getAllLedgerEntries();
 }

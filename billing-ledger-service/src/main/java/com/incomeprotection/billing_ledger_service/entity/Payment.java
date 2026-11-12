@@ -9,6 +9,8 @@ import java.util.Objects;
 @Table(name = "payments", indexes = {
         @Index(name = "idx_payments_user_id", columnList = "user_id"),
         @Index(name = "idx_payments_transaction_id", columnList = "transaction_id"),
+        @Index(name = "idx_payments_razorpay_order_id", columnList = "razorpay_order_id"),
+        @Index(name = "idx_payments_subscription_id", columnList = "subscription_id"),
         @Index(name = "idx_payments_idempotency_key", columnList = "idempotency_key")
 })
 public class Payment {
@@ -22,6 +24,12 @@ public class Payment {
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
+    @Column(name = "subscription_id")
+    private Long subscriptionId;
+
+    @Column(name = "policy_id")
+    private Long policyId;
 
     @Column(name = "plan_id")
     private Long planId;
@@ -38,6 +46,15 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PaymentStatus status;
+
+    @Column(name = "razorpay_order_id", length = 64)
+    private String razorpayOrderId;
+
+    @Column(name = "razorpay_payment_id", length = 64)
+    private String razorpayPaymentId;
+
+    @Column(name = "razorpay_signature", length = 255)
+    private String razorpaySignature;
 
     @Column(name = "idempotency_key", length = 64)
     private String idempotencyKey;
@@ -75,10 +92,29 @@ public class Payment {
         this.ledgerRecorded = false;
     }
 
+    public Payment(String transactionId, Long userId, Long subscriptionId, Long policyId,
+                   BigDecimal amount, String currency, String paymentMethod, PaymentStatus status,
+                   String razorpayOrderId, String description) {
+        this.transactionId = transactionId;
+        this.userId = userId;
+        this.subscriptionId = subscriptionId;
+        this.policyId = policyId;
+        this.amount = amount;
+        this.currency = currency != null ? currency : "INR";
+        this.paymentMethod = paymentMethod;
+        this.status = status;
+        this.razorpayOrderId = razorpayOrderId;
+        this.description = description;
+        this.ledgerRecorded = false;
+    }
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        if (this.currency == null) {
+            this.currency = "INR";
+        }
     }
 
     @PreUpdate
@@ -108,6 +144,22 @@ public class Payment {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public Long getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public void setSubscriptionId(Long subscriptionId) {
+        this.subscriptionId = subscriptionId;
+    }
+
+    public Long getPolicyId() {
+        return policyId;
+    }
+
+    public void setPolicyId(Long policyId) {
+        this.policyId = policyId;
     }
 
     public Long getPlanId() {
@@ -148,6 +200,30 @@ public class Payment {
 
     public void setStatus(PaymentStatus status) {
         this.status = status;
+    }
+
+    public String getRazorpayOrderId() {
+        return razorpayOrderId;
+    }
+
+    public void setRazorpayOrderId(String razorpayOrderId) {
+        this.razorpayOrderId = razorpayOrderId;
+    }
+
+    public String getRazorpayPaymentId() {
+        return razorpayPaymentId;
+    }
+
+    public void setRazorpayPaymentId(String razorpayPaymentId) {
+        this.razorpayPaymentId = razorpayPaymentId;
+    }
+
+    public String getRazorpaySignature() {
+        return razorpaySignature;
+    }
+
+    public void setRazorpaySignature(String razorpaySignature) {
+        this.razorpaySignature = razorpaySignature;
     }
 
     public String getIdempotencyKey() {

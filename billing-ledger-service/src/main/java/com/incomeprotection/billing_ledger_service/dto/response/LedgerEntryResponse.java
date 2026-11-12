@@ -1,34 +1,63 @@
 package com.incomeprotection.billing_ledger_service.dto.response;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+@Schema(description = "Financial ledger entry response")
 public class LedgerEntryResponse {
 
+    @Schema(description = "Primary ID", example = "1")
     private Long id;
+
+    @Schema(description = "Formatted entry ID", example = "LED-1731000000-A1B2C3D4")
     private String entryId;
+
+    @Schema(description = "Payment transaction ID", example = "TXN-1731000000-A1B2C3D4")
     private String transactionId;
+
+    @Schema(description = "Associated payment ID", example = "1")
     private Long paymentId;
+
+    @Schema(description = "Associated subscription ID", example = "1")
+    private Long subscriptionId;
+
+    @Schema(description = "User ID", example = "1")
     private Long userId;
+
+    @Schema(description = "Entry type: CREDIT or DEBIT", example = "CREDIT")
     private String entryType;
+
+    @Schema(description = "Entry amount", example = "499.00")
     private BigDecimal amount;
+
+    @Schema(description = "Currency", example = "INR")
     private String currency;
+
+    @Schema(description = "Running user account balance after transaction", example = "499.00")
     private BigDecimal balanceAfter;
+
+    @Schema(description = "Ledger entry status", example = "POSTED")
     private String status;
+
+    @Schema(description = "Audit description")
     private String description;
+
+    @Schema(description = "Recorded timestamp")
     private LocalDateTime createdAt;
 
     public LedgerEntryResponse() {
     }
 
     public LedgerEntryResponse(Long id, String entryId, String transactionId, Long paymentId,
-                               Long userId, String entryType, BigDecimal amount, String currency,
-                               BigDecimal balanceAfter, String status, String description,
-                               LocalDateTime createdAt) {
+                               Long subscriptionId, Long userId, String entryType, BigDecimal amount,
+                               String currency, BigDecimal balanceAfter, String status,
+                               String description, LocalDateTime createdAt) {
         this.id = id;
         this.entryId = entryId;
         this.transactionId = transactionId;
         this.paymentId = paymentId;
+        this.subscriptionId = subscriptionId;
         this.userId = userId;
         this.entryType = entryType;
         this.amount = amount;
@@ -37,6 +66,13 @@ public class LedgerEntryResponse {
         this.status = status;
         this.description = description;
         this.createdAt = createdAt;
+    }
+
+    public LedgerEntryResponse(Long id, String entryId, String transactionId, Long paymentId,
+                               Long userId, String entryType, BigDecimal amount,
+                               String currency, BigDecimal balanceAfter, String status,
+                               String description, LocalDateTime createdAt) {
+        this(id, entryId, transactionId, paymentId, null, userId, entryType, amount, currency, balanceAfter, status, description, createdAt);
     }
 
     public Long getId() {
@@ -69,6 +105,14 @@ public class LedgerEntryResponse {
 
     public void setPaymentId(Long paymentId) {
         this.paymentId = paymentId;
+    }
+
+    public Long getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public void setSubscriptionId(Long subscriptionId) {
+        this.subscriptionId = subscriptionId;
     }
 
     public Long getUserId() {

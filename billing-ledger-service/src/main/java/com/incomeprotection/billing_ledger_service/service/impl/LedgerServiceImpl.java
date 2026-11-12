@@ -2,8 +2,8 @@ package com.incomeprotection.billing_ledger_service.service.impl;
 
 import com.incomeprotection.billing_ledger_service.dto.response.LedgerEntryResponse;
 import com.incomeprotection.billing_ledger_service.entity.*;
-import com.incomeprotection.billing_ledger_service.exception.DuplicateTransactionException;
 import com.incomeprotection.billing_ledger_service.exception.ResourceNotFoundException;
+import com.incomeprotection.billing_ledger_service.exception.UnauthorizedAccessException;
 import com.incomeprotection.billing_ledger_service.mapper.LedgerEntryMapper;
 import com.incomeprotection.billing_ledger_service.repository.LedgerEntryRepository;
 import com.incomeprotection.billing_ledger_service.service.LedgerService;
@@ -59,12 +59,13 @@ public class LedgerServiceImpl implements LedgerService {
 
         String description = (payment.getDescription() != null && !payment.getDescription().trim().isEmpty())
                 ? payment.getDescription()
-                : "Premium payment recorded for transaction " + payment.getTransactionId();
+                : "Premium payment recorded via " + payment.getPaymentMethod();
 
         LedgerEntry entry = new LedgerEntry(
                 entryId,
                 payment.getTransactionId(),
                 payment.getId(),
+                payment.getSubscriptionId(),
                 payment.getUserId(),
                 LedgerEntryType.CREDIT,
                 payment.getAmount(),
@@ -74,18 +75,28 @@ public class LedgerServiceImpl implements LedgerService {
                 description
         );
 
-        LedgerEntry savedEntry = ledgerEntryRepository.save(entry);
-        log.info("Recorded ledger entry {} for user {} transaction {} amount {} {}",
-                savedEntry.getEntryId(), payment.getUserId(), payment.getTransactionId(),
-                payment.getAmount(), payment.getCurrency());
+        LedgerEntry saved = ledgerEntryRepository.save(entry);
+        log.info("Recorded financial ledger entry: ID={}, entryId={}, userId={}, amount={}, balanceAfter={}",
+                saved.getId(), saved.getEntryId(), saved.getUserId(), saved.getAmount(), saved.getBalanceAfter());
 
-        return savedEntry;
+        return saved;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LedgerEntryResponse> getLedgerEntriesByUserId(Long userId) {
-        return ledgerEntryRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+        return getLedgerEntriesByUserId(userId, null, true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LedgerEntryResponse> getLedgerEntriesByUserId(Long userId, Long authUserId, boolean isAdmin) {
+        if (authUserId != null && !isAdmin && !authUserId.equals(userId)) {
+            throw new UnauthorizedAccessException("Access denied: You can only view your own ledger entries.");
+        }
+
+        List<LedgerEntry> entries = ledgerEntryRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        return entries.stream()
                 .map(ledgerEntryMapper::toResponse)
                 .collect(Collectors.toList());
     }
@@ -93,8 +104,40 @@ public class LedgerServiceImpl implements LedgerService {
     @Override
     @Transactional(readOnly = true)
     public LedgerEntryResponse getLedgerEntryByTransactionId(String transactionId) {
+        return getLedgerEntryByTransactionId(transactionId, null, true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LedgerEntryResponse getLedgerEntryByTransactionId(String transactionId, Long authUserId, boolean isAdmin) {
         LedgerEntry entry = ledgerEntryRepository.findByTransactionId(transactionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Ledger entry", "transactionId", transactionId));
+                .orElseThrow(() -> new ResourceNotFoundException("Ledger entry not found for transaction: " + transactionId));
+
+        if (authUserId != null && !isAdmin && !authUserId.equals(entry.getUserId())) {
+            throw new UnauthorizedAccessException("Access denied: You cannot view ledger entries for another user.");
+        }
+
         return ledgerEntryMapper.toResponse(entry);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LedgerEntryResponse getLedgerEntryByEntryId(String entryId, Long authUserId, boolean isAdmin) {
+        LedgerEntry entry = ledgerEntryRepository.findByEntryId(entryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ledger entry not found for entryId: " + entryId));
+
+        if (authUserId != null && !isAdmin && !authUserId.equals(entry.getUserId())) {
+            throw new UnauthorizedAccessException("Access denied: You cannot view ledger entries for another user.");
+        }
+
+        return ledgerEntryMapper.toResponse(entry);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LedgerEntryResponse> getAllLedgerEntries() {
+        return ledgerEntryRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(ledgerEntryMapper::toResponse)
+                .collect(Collectors.toList());
     }
 }

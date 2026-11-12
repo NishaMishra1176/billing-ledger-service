@@ -11,7 +11,8 @@ import java.util.Objects;
         @UniqueConstraint(name = "uk_ledger_entry_id", columnNames = "entry_id")
 }, indexes = {
         @Index(name = "idx_ledger_user_id", columnList = "user_id"),
-        @Index(name = "idx_ledger_payment_id", columnList = "payment_id")
+        @Index(name = "idx_ledger_payment_id", columnList = "payment_id"),
+        @Index(name = "idx_ledger_subscription_id", columnList = "subscription_id")
 })
 public class LedgerEntry {
 
@@ -27,6 +28,9 @@ public class LedgerEntry {
 
     @Column(name = "payment_id", nullable = false)
     private Long paymentId;
+
+    @Column(name = "subscription_id")
+    private Long subscriptionId;
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -57,12 +61,13 @@ public class LedgerEntry {
     public LedgerEntry() {
     }
 
-    public LedgerEntry(String entryId, String transactionId, Long paymentId, Long userId,
-                       LedgerEntryType entryType, BigDecimal amount, String currency,
+    public LedgerEntry(String entryId, String transactionId, Long paymentId, Long subscriptionId,
+                       Long userId, LedgerEntryType entryType, BigDecimal amount, String currency,
                        BigDecimal balanceAfter, LedgerStatus status, String description) {
         this.entryId = entryId;
         this.transactionId = transactionId;
         this.paymentId = paymentId;
+        this.subscriptionId = subscriptionId;
         this.userId = userId;
         this.entryType = entryType;
         this.amount = amount;
@@ -72,9 +77,18 @@ public class LedgerEntry {
         this.description = description;
     }
 
+    public LedgerEntry(String entryId, String transactionId, Long paymentId, Long userId,
+                       LedgerEntryType entryType, BigDecimal amount, String currency,
+                       BigDecimal balanceAfter, LedgerStatus status, String description) {
+        this(entryId, transactionId, paymentId, null, userId, entryType, amount, currency, balanceAfter, status, description);
+    }
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
+        if (this.currency == null) {
+            this.currency = "INR";
+        }
     }
 
     public Long getId() {
@@ -107,6 +121,14 @@ public class LedgerEntry {
 
     public void setPaymentId(Long paymentId) {
         this.paymentId = paymentId;
+    }
+
+    public Long getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public void setSubscriptionId(Long subscriptionId) {
+        this.subscriptionId = subscriptionId;
     }
 
     public Long getUserId() {

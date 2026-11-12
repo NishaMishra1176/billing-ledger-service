@@ -17,6 +17,7 @@ public class LedgerEntryMapper {
                 entity.getEntryId(),
                 entity.getTransactionId(),
                 entity.getPaymentId(),
+                entity.getSubscriptionId(),
                 entity.getUserId(),
                 entity.getEntryType() != null ? entity.getEntryType().name() : null,
                 entity.getAmount(),

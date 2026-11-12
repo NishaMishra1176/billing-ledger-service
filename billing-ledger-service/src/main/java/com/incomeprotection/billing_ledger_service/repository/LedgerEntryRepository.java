@@ -21,6 +21,10 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
 
     List<LedgerEntry> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    List<LedgerEntry> findBySubscriptionIdOrderByCreatedAtDesc(Long subscriptionId);
+
+    List<LedgerEntry> findAllByOrderByCreatedAtDesc();
+
     boolean existsByTransactionId(String transactionId);
 
     boolean existsByPaymentId(Long paymentId);
