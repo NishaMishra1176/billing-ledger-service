@@ -18,6 +18,8 @@ public class PaymentMapper {
         payment.setTransactionId(transactionId);
         payment.setUserId(request.getUserId());
         payment.setPlanId(request.getPlanId());
+        payment.setPolicyId(request.getPolicyId());
+        payment.setSubscriptionId(request.getSubscriptionId());
         payment.setAmount(request.getAmount());
         payment.setCurrency(request.getCurrency() != null ? request.getCurrency().toUpperCase() : "INR");
         payment.setPaymentMethod(request.getPaymentMethod());

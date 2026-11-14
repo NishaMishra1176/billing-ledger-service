@@ -11,6 +11,8 @@ public class PaymentRequest {
     private Long userId;
 
     private Long planId;
+    private Long policyId;
+    private Long subscriptionId;
 
     @NotNull(message = "Amount is required")
     @DecimalMin(value = "0.01", message = "Amount must be greater than 0")
@@ -65,6 +67,22 @@ public class PaymentRequest {
 
     public void setPlanId(Long planId) {
         this.planId = planId;
+    }
+
+    public Long getPolicyId() {
+        return policyId;
+    }
+
+    public void setPolicyId(Long policyId) {
+        this.policyId = policyId;
+    }
+
+    public Long getSubscriptionId() {
+        return subscriptionId;
+    }
+
+    public void setSubscriptionId(Long subscriptionId) {
+        this.subscriptionId = subscriptionId;
     }
 
     public BigDecimal getAmount() {

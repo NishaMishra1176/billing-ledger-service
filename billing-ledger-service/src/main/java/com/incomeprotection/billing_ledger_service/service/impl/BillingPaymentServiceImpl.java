@@ -320,10 +320,40 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
             paymentRepository.save(savedPayment);
             ledgerEntryId = ledgerEntry.getEntryId();
 
+            // Update subscription status and advance next billing date
+            String subNumber = null;
+            if (savedPayment.getSubscriptionId() != null) {
+                Optional<Subscription> subOpt = subscriptionRepository.findById(savedPayment.getSubscriptionId());
+                if (subOpt.isPresent()) {
+                    Subscription sub = subOpt.get();
+                    sub.setStatus(SubscriptionStatus.ACTIVE);
+                    if (sub.getNextBillingDate() != null) {
+                        sub.setNextBillingDate(sub.getNextBillingDate().plusMonths(1));
+                    }
+                    subscriptionRepository.save(sub);
+                    subNumber = sub.getSubscriptionNumber();
+                    log.info("Subscription {} status updated to ACTIVE & next billing date extended after payment", sub.getSubscriptionNumber());
+                }
+            } else if (savedPayment.getPolicyId() != null) {
+                List<Subscription> subs = subscriptionRepository.findByUserIdOrderByCreatedAtDesc(savedPayment.getUserId());
+                for (Subscription sub : subs) {
+                    if (sub.getPolicyId().equals(savedPayment.getPolicyId()) && sub.getStatus() != SubscriptionStatus.CANCELLED) {
+                        sub.setStatus(SubscriptionStatus.ACTIVE);
+                        if (sub.getNextBillingDate() != null) {
+                            sub.setNextBillingDate(sub.getNextBillingDate().plusMonths(1));
+                        }
+                        subscriptionRepository.save(sub);
+                        subNumber = sub.getSubscriptionNumber();
+                        log.info("Subscription {} status updated to ACTIVE & next billing date extended after payment", sub.getSubscriptionNumber());
+                        break;
+                    }
+                }
+            }
+
             if (notificationServiceClient != null) {
                 notificationServiceClient.sendPaymentSuccessNotification(
                         savedPayment.getUserId(),
-                        null,
+                        subNumber,
                         savedPayment.getTransactionId(),
                         savedPayment.getAmount(),
                         null
