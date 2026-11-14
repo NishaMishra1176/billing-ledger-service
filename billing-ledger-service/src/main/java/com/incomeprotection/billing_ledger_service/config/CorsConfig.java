@@ -19,10 +19,9 @@ public class CorsConfig {
 
         config.setAllowCredentials(true);
         config.setAllowedOriginPatterns(Arrays.asList(
-                "http://localhost:3000",
-                "http://localhost:5173",
-                "http://localhost:8080",
-                "http://127.0.0.1:*"
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "*"
         ));
         config.setAllowedHeaders(Arrays.asList("Origin", "Content-Type", "Accept", "Authorization", "X-Requested-With", "Idempotency-Key"));
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
