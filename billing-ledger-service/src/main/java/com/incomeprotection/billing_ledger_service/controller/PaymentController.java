@@ -182,6 +182,24 @@ public class PaymentController {
         return ResponseEntity.ok(ApiResponse.ok("Payment status updated successfully", response));
     }
 
+    @PostMapping("/{paymentId}/refund")
+    @Operation(
+            summary = "Refund a successful payment & post double-entry reversal",
+            description = "Marks a SUCCESS payment as REFUNDED and atomically posts a balanced double-entry reversal journal (DEBIT Policyholder Account, CREDIT Payment Gateway Clearing)."
+    )
+    public ResponseEntity<ApiResponse<PaymentResponse>> refundPayment(
+            @PathVariable Long paymentId,
+            @RequestParam(required = false, defaultValue = "Customer requested refund") String reason,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal userPrincipal) {
+
+        log.info("REST POST /api/v1/payments/{}/refund - reason: {}", paymentId, reason);
+        Long authUserId = userPrincipal != null ? userPrincipal.getId() : null;
+        boolean isAdmin = userPrincipal != null && userPrincipal.isAdmin();
+
+        PaymentResponse response = billingPaymentService.refundPayment(paymentId, reason, authUserId, isAdmin);
+        return ResponseEntity.ok(ApiResponse.ok("Payment refunded and double-entry reversal recorded", response));
+    }
+
     @GetMapping("/demo/signature")
     @Operation(
             summary = "Calculate Valid HMAC-SHA256 Signature (Testing Helper)",

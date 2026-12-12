@@ -7,9 +7,11 @@ import java.util.Objects;
 
 @Entity
 @Table(name = "ledger_entries", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_ledger_transaction_id", columnNames = "transaction_id"),
         @UniqueConstraint(name = "uk_ledger_entry_id", columnNames = "entry_id")
 }, indexes = {
+        @Index(name = "idx_ledger_transaction_id", columnList = "transaction_id"),
+        @Index(name = "idx_ledger_journal_id", columnList = "journal_id"),
+        @Index(name = "idx_ledger_account_code", columnList = "account_code"),
         @Index(name = "idx_ledger_user_id", columnList = "user_id"),
         @Index(name = "idx_ledger_payment_id", columnList = "payment_id"),
         @Index(name = "idx_ledger_subscription_id", columnList = "subscription_id")
@@ -23,16 +25,36 @@ public class LedgerEntry {
     @Column(name = "entry_id", nullable = false, unique = true, length = 64)
     private String entryId;
 
+    @Column(name = "journal_id")
+    private Long journalId;
+
+    @Column(name = "journal_number", length = 64)
+    private String journalNumber;
+
     @Column(name = "transaction_id", nullable = false, length = 64)
     private String transactionId;
 
-    @Column(name = "payment_id", nullable = false)
+    @Column(name = "account_code", length = 64)
+    private String accountCode;
+
+    @Column(name = "account_name", length = 150)
+    private String accountName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type", length = 20)
+    private AccountType accountType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reference_type", length = 30)
+    private LedgerReferenceType referenceType;
+
+    @Column(name = "payment_id")
     private Long paymentId;
 
     @Column(name = "subscription_id")
     private Long subscriptionId;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
 
     @Enumerated(EnumType.STRING)
@@ -77,6 +99,20 @@ public class LedgerEntry {
         this.description = description;
     }
 
+    public LedgerEntry(String entryId, Long journalId, String journalNumber, String transactionId,
+                       String accountCode, String accountName, AccountType accountType,
+                       LedgerReferenceType referenceType, Long paymentId, Long subscriptionId,
+                       Long userId, LedgerEntryType entryType, BigDecimal amount, String currency,
+                       BigDecimal balanceAfter, LedgerStatus status, String description) {
+        this(entryId, transactionId, paymentId, subscriptionId, userId, entryType, amount, currency, balanceAfter, status, description);
+        this.journalId = journalId;
+        this.journalNumber = journalNumber;
+        this.accountCode = accountCode;
+        this.accountName = accountName;
+        this.accountType = accountType;
+        this.referenceType = referenceType;
+    }
+
     public LedgerEntry(String entryId, String transactionId, Long paymentId, Long userId,
                        LedgerEntryType entryType, BigDecimal amount, String currency,
                        BigDecimal balanceAfter, LedgerStatus status, String description) {
@@ -105,6 +141,54 @@ public class LedgerEntry {
 
     public void setEntryId(String entryId) {
         this.entryId = entryId;
+    }
+
+    public Long getJournalId() {
+        return journalId;
+    }
+
+    public void setJournalId(Long journalId) {
+        this.journalId = journalId;
+    }
+
+    public String getJournalNumber() {
+        return journalNumber;
+    }
+
+    public void setJournalNumber(String journalNumber) {
+        this.journalNumber = journalNumber;
+    }
+
+    public String getAccountCode() {
+        return accountCode;
+    }
+
+    public void setAccountCode(String accountCode) {
+        this.accountCode = accountCode;
+    }
+
+    public String getAccountName() {
+        return accountName;
+    }
+
+    public void setAccountName(String accountName) {
+        this.accountName = accountName;
+    }
+
+    public AccountType getAccountType() {
+        return accountType;
+    }
+
+    public void setAccountType(AccountType accountType) {
+        this.accountType = accountType;
+    }
+
+    public LedgerReferenceType getReferenceType() {
+        return referenceType;
+    }
+
+    public void setReferenceType(LedgerReferenceType referenceType) {
+        this.referenceType = referenceType;
     }
 
     public String getTransactionId() {

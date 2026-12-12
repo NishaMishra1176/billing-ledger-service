@@ -48,7 +48,7 @@ class LedgerServiceTest {
         payment.setPaymentMethod("RAZORPAY");
 
         // Previous user balance was 1500.00
-        when(ledgerEntryRepository.findByTransactionId("TXN-LEDGER-001")).thenReturn(Optional.empty());
+        when(ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc("TXN-LEDGER-001")).thenReturn(Optional.empty());
         when(ledgerEntryRepository.calculateUserBalance(5L)).thenReturn(new BigDecimal("1500.00"));
         when(ledgerEntryRepository.save(any(LedgerEntry.class))).thenAnswer(invocation -> {
             LedgerEntry entry = invocation.getArgument(0);
@@ -85,7 +85,7 @@ class LedgerServiceTest {
         existingEntry.setEntryId("LED-EXISTING");
         existingEntry.setTransactionId("TXN-EXISTING");
 
-        when(ledgerEntryRepository.findByTransactionId("TXN-EXISTING")).thenReturn(Optional.of(existingEntry));
+        when(ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc("TXN-EXISTING")).thenReturn(Optional.of(existingEntry));
 
         LedgerEntry result = ledgerService.recordPaymentLedgerEntry(payment);
 
@@ -99,7 +99,7 @@ class LedgerServiceTest {
         LedgerEntry entry1 = new LedgerEntry("LED-1", "TXN-1", 1L, 5L, LedgerEntryType.CREDIT, new BigDecimal("300.00"), "INR", new BigDecimal("300.00"), LedgerStatus.POSTED, "Payment 1");
         LedgerEntry entry2 = new LedgerEntry("LED-2", "TXN-2", 2L, 5L, LedgerEntryType.CREDIT, new BigDecimal("300.00"), "INR", new BigDecimal("600.00"), LedgerStatus.POSTED, "Payment 2");
 
-        when(ledgerEntryRepository.findByUserIdOrderByCreatedAtDesc(5L)).thenReturn(List.of(entry2, entry1));
+        when(ledgerEntryRepository.findUserAccountEntriesByUserId(5L)).thenReturn(List.of(entry2, entry1));
 
         List<LedgerEntryResponse> list = ledgerService.getLedgerEntriesByUserId(5L, 5L, false);
 

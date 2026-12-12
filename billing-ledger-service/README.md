@@ -1,135 +1,188 @@
 # Billing & Ledger Service (Microservice)
 
-A production-ready microservice built with **Spring Boot**, **Spring Data JPA**, **MySQL**, and **Springdoc OpenAPI (Swagger UI)** for premium plan management, tiered micro-insurance premium calculation, transactional simulated payment processing, and immutable financial ledger auditing.
+A production-ready Spring Boot microservice (`port 8082`) for **Income Protection & Micro-Insurance** providing:
+- **Premium Plans & Tiered Micro-Insurance Calculation**
+- **Policy Subscriptions & Billing Cycles**
+- **Razorpay (Test Mode) & Direct Simulated Payment Processing with Refunds**
+- **True Double-Entry Financial Ledger** (Chart of Accounts, Balanced Journals, Running Account Balances, and Trial Balance)
 
 ---
 
-## 🏛 Architecture & Layered Design
+## 🏛 Architecture & Package Structure
 
-The service follows clean architecture principles with strict separation of concerns:
-
-```
+```text
 com.incomeprotection.billing_ledger_service
+├── client
+│   ├── NotificationServiceClient.java       # Async notifications (subscription, payment success/failure)
+│   └── PolicyServiceClient.java             # Fetches policy details from user-policy-service
 ├── config
-│   ├── DataInitializer.java              # Auto-seeds default micro-insurance plans on startup
-│   └── OpenApiConfig.java                # OpenAPI / Swagger UI metadata configuration
+│   ├── CorsConfig.java                      # CORS configuration
+│   ├── DataInitializer.java                 # Seeds default plans, demo subscriptions & Chart of Accounts
+│   ├── OpenApiConfig.java                   # Swagger / OpenAPI 3 with JWT bearerAuth
+│   ├── RazorpayConfig.java                  # Razorpay SDK client & test-mode sandbox fallback
+│   └── SecurityConfig.java                  # Stateless JWT filter & method security
 ├── controller
-│   └── BillingController.java            # /api/v1/billing (Plans, Calculations, Payments, Ledger)
+│   ├── BillingController.java               # /api/v1/billing (plans, quotes, payments, ledger)
+│   ├── LedgerController.java                # /api/v1/ledger (double-entry journals, accounts, trial balance)
+│   ├── PaymentController.java               # /api/v1/payments (Razorpay orders, verify, fail, refund)
+│   └── SubscriptionController.java          # /api/v1/subscriptions (create, list, cancel)
 ├── dto
-│   ├── request
-│   │   ├── PaymentRequest.java           # Payment creation DTO with safety interceptors
-│   │   ├── PaymentStatusUpdateRequest.java # Payment status transition DTO
-│   │   ├── PremiumCalculationRequest.java# Plan & income bracket calculation input
-│   │   └── PremiumPlanRequest.java       # Plan creation input with validation
-│   └── response
-│       ├── ApiResponse.java              # Standard unified REST envelope
-│       ├── ErrorResponse.java            # Standard structured error response
-│       ├── LedgerEntryResponse.java      # Ledger audit record representation
-│       ├── PaymentResponse.java          # Payment transaction representation
-│       ├── PremiumCalculationResponse.java # Detailed calculation breakdown & summary
-│       └── PremiumPlanResponse.java      # Plan details representation
+│   ├── request/                             # CreateOrderRequest, VerifyPaymentRequest, CreateJournalRequest, etc.
+│   └── response/                            # ApiResponse, PaymentResponse, JournalEntryResponse, TrialBalanceResponse, etc.
 ├── entity
-│   ├── LedgerEntry.java                  # JPA entity for ledger_entries table
-│   ├── LedgerEntryType.java              # Enum: CREDIT, DEBIT
-│   ├── LedgerStatus.java                 # Enum: POSTED, SETTLED
-│   ├── Payment.java                      # JPA entity for payments table
-│   ├── PaymentStatus.java                # Enum: PENDING, SUCCESS, FAILED
-│   └── PremiumPlan.java                  # JPA entity for premium_plans table
-├── exception
-│   ├── BadRequestException.java          # 400 Bad Request
-│   ├── DuplicateTransactionException.java# 409 Conflict (idempotency & unique constraints)
-│   ├── GlobalExceptionHandler.java       # Centralized @RestControllerAdvice exception handler
-│   └── ResourceNotFoundException.java   # 404 Not Found
-├── mapper
-│   ├── LedgerEntryMapper.java            # Entity <-> DTO mapper
-│   ├── PaymentMapper.java                # Entity <-> DTO mapper
-│   └── PremiumPlanMapper.java            # Entity <-> DTO mapper
-├── repository
-│   ├── LedgerEntryRepository.java        # Spring Data JPA repository with running balance calculation
-│   ├── PaymentRepository.java            # Spring Data JPA repository
-│   └── PremiumPlanRepository.java        # Spring Data JPA repository
-└── service
-    ├── BillingPaymentService.java        # Payment workflow & safety rules interface
-    ├── LedgerService.java                # Double-entry ledger recording interface
-    ├── PremiumPlanService.java           # Premium plans & bracket calculations interface
-    └── impl
-        ├── BillingPaymentServiceImpl.java
-        ├── LedgerServiceImpl.java
-        └── PremiumPlanServiceImpl.java
+│   ├── AccountType.java                     # ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE
+│   ├── JournalEntry.java                    # Balanced journal header (totalDebit == totalCredit)
+│   ├── LedgerAccount.java                   # Chart of Accounts & running balances
+│   ├── LedgerEntry.java                     # Immutable DEBIT / CREDIT ledger line items
+│   ├── LedgerEntryType.java                 # DEBIT, CREDIT
+│   ├── LedgerReferenceType.java             # PAYMENT, REFUND, CLAIM_PAYOUT, REVERSAL, ADJUSTMENT, SUBSCRIPTION
+│   ├── LedgerStatus.java                    # POSTED, SETTLED, REVERSED
+│   ├── NormalBalance.java                   # DEBIT, CREDIT
+│   ├── Payment.java                         # Payment transactions & Razorpay metadata
+│   ├── PaymentStatus.java                   # CREATED, PENDING, SUCCESS, FAILED, REFUNDED
+│   ├── PremiumPlan.java                     # Micro-insurance plans
+│   ├── Subscription.java                    # Policyholder subscriptions & billing dates
+│   └── SubscriptionStatus.java              # PENDING, ACTIVE, PAYMENT_FAILED, CANCELLED, EXPIRED
+├── exception/                               # GlobalExceptionHandler & domain exceptions
+├── mapper/                                  # Entity <-> DTO mappers
+├── repository/                              # Spring Data JPA repositories
+├── security/                                # JwtTokenProvider, JwtAuthenticationFilter, UserPrincipal
+└── service/                                 # Interfaces & transactional implementations
 ```
 
 ---
 
-## 🔑 Key Features
+## 📒 Double-Entry Ledger Design
 
-1. **Tiered Micro-Insurance Premium Calculation**:
-   - Built specifically for gig economy workers (delivery riders, drivers, freelance contractors).
-   - Dynamically evaluates monthly income brackets:
-     - **Low Income (< ₹15,000)**: 15% subsidized micro-insurance concession (`0.85x` multiplier).
-     - **Moderate Income (₹15,000 - ₹30,000)**: Baseline standard rate (`1.00x` multiplier).
-     - **Mid Income (₹30,001 - ₹60,000)**: Enhanced capacity tier (`1.15x` multiplier).
-     - **High Income (> ₹60,000)**: High-bracket risk adjustment (`1.30x` multiplier).
-   - Multi-month tenure discounts: 3 months (5%), 6 months (10%), 12 months (15%).
-   - Itemized 18% statutory GST tax breakdown.
+Every financial transaction is recorded atomically as a **balanced `JournalEntry`** (`totalDebit == totalCredit`) containing two or more immutable **`LedgerEntry`** lines against named accounts in **`ledger_accounts`**:
 
-2. **Payment Safety & Simulated Transactions**:
-   - Zero storage of real credit card numbers, CVVs, or PINs. Built-in validator blocks requests containing sensitive credentials.
-   - Distinct statuses: `PENDING`, `SUCCESS`, `FAILED`.
-   - Full idempotency support via `idempotencyKey`.
+### 1. Chart of Accounts (`ledger_accounts`)
 
-3. **Transactional Immutable Financial Ledger**:
-   - Payments marked as `SUCCESS` atomically post a `CREDIT` entry to the `ledger_entries` table.
-   - Unique constraints on `ledger_entries(transaction_id)` prevent duplicate ledger entries.
-   - Automatically maintains a running balance for every policyholder.
+| Account Code | Account Name | Account Type | Normal Balance | Purpose |
+|---|---|---|---|---|
+| `1001` | Payment Gateway & Cash Clearing | `ASSET` | `DEBIT` | Cash / Razorpay clearing asset |
+| `2001` | GST Tax Payable (18%) | `LIABILITY` | `CREDIT` | Statutory 18% GST collected on premiums |
+| `2002` | Claims Payable | `LIABILITY` | `CREDIT` | Approved claims owed to policyholders |
+| `4001` | Micro-Insurance Premium Revenue | `REVENUE` | `CREDIT` | Earned net premium revenue |
+| `5001` | Claims Benefit Expense | `EXPENSE` | `DEBIT` | Income protection claim payouts |
+| `5002` | Premium Refunds & Reversals | `EXPENSE` | `DEBIT` | Refunded or reversed premiums |
+| `USER_{userId}` | Policyholder Account #{userId} | `LIABILITY` | `CREDIT` | Per-user policyholder sub-ledger (auto-created) |
 
-4. **API Gateway & Microservice Ecosystem Integration**:
-   - Pre-routed in the Spring Cloud Gateway on port `8080` at `/api/v1/billing/**`.
-   - Spring Boot Actuator health endpoint `/actuator/health` integration.
+### 2. Double-Entry Posting Rules
+
+- **Premium Payment (`PAYMENT`)**:
+  - **DEBIT** `1001` (`Payment Gateway & Cash Clearing`) — increases platform cash asset.
+  - **CREDIT** `USER_{userId}` (`Policyholder Account #{userId}`) — increases policyholder ledger balance.
+  - Idempotency enforced by unique `journal_entries.transaction_id`.
+- **Payment Refund / Reversal (`REFUND`)**:
+  - **DEBIT** `USER_{userId}` (`Policyholder Account #{userId}`) — decreases policyholder balance.
+  - **CREDIT** `1001` (`Payment Gateway & Cash Clearing`) — decreases platform cash asset.
+  - Triggered via `POST /api/v1/payments/{paymentId}/refund` or `PATCH` status to `REFUNDED`.
+- **Manual / Adjustment Journals (`POST /api/v1/ledger/journals`)**:
+  - Admin-only endpoint accepting 2+ lines (`DEBIT` / `CREDIT`).
+  - Strictly validates `SUM(DEBIT) == SUM(CREDIT)` and positive line amounts before committing.
+- **Trial Balance (`GET /api/v1/ledger/trial-balance`)**:
+  - Aggregates `totalDebits`, `totalCredits`, and `netBalance` per account and verifies `totalDebits == totalCredits` (`balanced: true`).
 
 ---
 
-## 📡 REST API Endpoints
+## 💳 Billing, Premium Calculation & Payments
 
-Base path: `/api/v1/billing`
+1. **Tiered Micro-Insurance Premium Calculation (`POST /api/v1/billing/premium/calculate`)**:
+   - **Low Income (< ₹15,000)**: `0.85x` subsidized concession (15% off)
+   - **Moderate Income (₹15,000 – ₹30,000)**: `1.00x` baseline
+   - **Mid Income (₹30,001 – ₹60,000)**: `1.15x` tier
+   - **High Income (> ₹60,000)**: `1.30x` tier
+   - **Tenure Discounts**: 3 months (`5%`), 6 months (`10%`), 12 months (`15%`)
+   - **Statutory Tax**: Itemized `18%` GST breakdown
+2. **Subscriptions (`PENDING` -> `ACTIVE` / `PAYMENT_FAILED` / `CANCELLED` / `EXPIRED`)**:
+   - Creating a subscription schedules `nextBillingDate` (+1 month).
+   - Successful payment verification activates `PENDING` subscriptions and advances `nextBillingDate`.
+3. **Payment Safety & Razorpay Test Mode**:
+   - Blocks requests containing raw `cardNumber`, `cvv`, or `pin`.
+   - Supports idempotency via `idempotencyKey`.
+   - Verifies Razorpay HMAC-SHA256 signatures before posting `PAYMENT` double-entry journals.
+
+---
+
+## 📡 Complete REST API Reference
+
+### Double-Entry Ledger (`/api/v1/ledger`)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/ledger/user/{userId}` | Owner / Admin | User's ledger entries with running `balanceAfter` |
+| `GET` | `/api/v1/ledger/user/{userId}/summary` | Owner / Admin | User's balance summary (`currentBalance`, `totalCredits`, `totalDebits`, entries) |
+| `GET` | `/api/v1/ledger/{transactionId}` | Owner / Admin | Primary ledger entry by transaction ID |
+| `GET` | `/api/v1/ledger/entry/{entryId}` | Owner / Admin | Specific ledger line by `entryId` (`LED-...`) |
+| `GET` | `/api/v1/ledger/journal/transaction/{transactionId}` | Owner / Admin | Full balanced double-entry journal (all DEBIT/CREDIT legs) |
+| `GET` | `/api/v1/ledger/journals/{journalNumber}` | Owner / Admin | Full double-entry journal by `journalNumber` (`JRN-...`) |
+| `POST` | `/api/v1/ledger/journals` | Admin | Post a balanced multi-leg double-entry journal |
+| `GET` | `/api/v1/ledger/journals` | Admin | List all double-entry journals |
+| `GET` | `/api/v1/ledger/accounts` | Admin | List Chart of Accounts and live balances |
+| `GET` | `/api/v1/ledger/accounts/{accountCode}/statement` | Admin | Account statement (all DEBIT/CREDIT lines for an account) |
+| `GET` | `/api/v1/ledger/trial-balance` | Admin | Platform-wide trial balance (`totalDebits == totalCredits`) |
+| `GET` | `/api/v1/ledger/all` | Admin | All platform ledger entries |
+
+### Payments (`/api/v1/payments`)
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/v1/billing/plans` | Retrieve all available micro-insurance plans |
-| `POST` | `/api/v1/billing/plans` | Create a new premium protection plan |
-| `POST` | `/api/v1/billing/premium/calculate` | Calculate customized premium by income bracket & tenure |
-| `POST` | `/api/v1/billing/payments` | Process simulated payment and post to ledger |
-| `GET` | `/api/v1/billing/payments/user/{userId}` | Retrieve user payment transaction history |
-| `GET` | `/api/v1/billing/payments/{paymentId}` | Retrieve payment details by payment ID |
-| `PATCH` | `/api/v1/billing/payments/{paymentId}/status` | Transition payment status (e.g., PENDING -> SUCCESS) |
-| `GET` | `/api/v1/billing/ledger/user/{userId}` | Retrieve ledger entries and balance for a user |
-| `GET` | `/api/v1/billing/ledger/{transactionId}` | Retrieve exact ledger entry by transaction ID |
-| `GET` | `/api/v1/billing/health` | Health check endpoint |
+| `POST` | `/api/v1/payments/create-order` | Create Razorpay order (Test Mode / Sandbox) |
+| `POST` | `/api/v1/payments/verify` | Verify HMAC-SHA256 signature, activate subscription, post double-entry journal |
+| `POST` | `/api/v1/payments/fail/{orderId}` | Record payment failure |
+| `POST` | `/api/v1/payments` | Direct simulated payment with double-entry ledger posting on `SUCCESS` |
+| `PATCH` | `/api/v1/payments/{paymentId}/status` | Update payment status (`SUCCESS`, `FAILED`, `REFUNDED`) |
+| `POST` | `/api/v1/payments/{paymentId}/refund` | Refund a `SUCCESS` payment and post double-entry reversal journal |
+| `GET` | `/api/v1/payments/{paymentId}` | Get payment by ID |
+| `GET` | `/api/v1/payments/order/{orderId}` | Get payment by Razorpay Order ID |
+| `GET` | `/api/v1/payments/user/{userId}` | Get payment history for user |
+| `GET` | `/api/v1/payments/demo/signature` | Compute test HMAC-SHA256 signature |
+
+### Billing & Subscriptions (`/api/v1/billing`, `/api/v1/subscriptions`)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/billing/health` | Service health check |
+| `GET` | `/api/v1/billing/plans` | List active micro-insurance premium plans |
+| `POST` | `/api/v1/billing/plans` | Create a new premium plan |
+| `POST` | `/api/v1/billing/premium/calculate` | Calculate income-bracket & tenure-adjusted premium + 18% GST |
+| `GET` | `/api/v1/billing/ledger/user/{userId}` | User ledger entries |
+| `GET` | `/api/v1/billing/ledger/{transactionId}` | Ledger entry by transaction ID |
+| `GET` | `/api/v1/billing/ledger/journal/{transactionId}` | Balanced double-entry journal by transaction ID |
+| `GET` | `/api/v1/billing/ledger/trial-balance` | Platform-wide double-entry trial balance |
+| `POST` | `/api/v1/subscriptions` | Create subscription |
+| `GET` | `/api/v1/subscriptions/{id}` | Get subscription by ID |
+| `GET` | `/api/v1/subscriptions/user/{userId}` | List user subscriptions (optional `?status=`) |
+| `GET` | `/api/v1/subscriptions/user/{userId}/active` | List active subscriptions |
+| `GET` | `/api/v1/subscriptions/user/{userId}/expired` | List expired subscriptions |
+| `POST` | `/api/v1/subscriptions/{id}/cancel` | Cancel subscription |
 
 ---
 
-## 📖 Swagger / OpenAPI Documentation
+## 🗄 Database Schema (`billing_ledger_db`)
 
-- **Swagger UI Interactive Interface**: [http://localhost:8082/swagger-ui.html](http://localhost:8082/swagger-ui.html)
-- **OpenAPI JSON Specification**: [http://localhost:8082/v3/api-docs](http://localhost:8082/v3/api-docs)
+Defined in `src/main/resources/schema.sql`:
+- `premium_plans`: Plan definitions, income bounds, daily benefit, waiting period
+- `subscriptions`: Policyholder subscriptions, billing cycle, next billing date
+- `payments`: Payment records, Razorpay order/payment/signature, idempotency key
+- `ledger_accounts`: Chart of Accounts (`account_code`, `account_type`, `normal_balance`, `balance`)
+- `journal_entries`: Balanced journal headers (`journal_number`, `transaction_id`, `total_debit`, `total_credit`, `balanced`)
+- `ledger_entries`: Immutable `DEBIT` / `CREDIT` line items linked to `journal_id` and `account_code`
 
 ---
 
-## 🚀 How to Run
+## 🚀 Running & Testing
 
-1. Configure `.env` with MySQL credentials:
-   ```properties
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_NAME=income_protection_db
-   DB_USERNAME=root
-   DB_PASSWORD=your_password
-   PORT=8082
-   ```
-2. Start the service:
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
-3. Run tests:
-   ```powershell
-   .\mvnw.cmd test
-   ```
+- **Swagger UI**: `http://localhost:8082/swagger-ui.html`
+- **API Gateway Route**: `http://localhost:8080` (`services.billing-ledger.url=http://localhost:8082`)
+- **Run Service**:
+  ```powershell
+  cd billing-ledger-service
+  .\mvnw.cmd spring-boot:run
+  ```
+- **Run Tests** (uses H2 in-memory DB in MySQL mode):
+  ```powershell
+  cd billing-ledger-service
+  .\mvnw.cmd test
+  ```

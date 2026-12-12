@@ -13,8 +13,26 @@ public class LedgerEntryResponse {
     @Schema(description = "Formatted entry ID", example = "LED-1731000000-A1B2C3D4")
     private String entryId;
 
+    @Schema(description = "Journal ID grouping debit and credit legs", example = "1")
+    private Long journalId;
+
+    @Schema(description = "Journal number", example = "JRN-1731000000-A1B2C3D4")
+    private String journalNumber;
+
     @Schema(description = "Payment transaction ID", example = "TXN-1731000000-A1B2C3D4")
     private String transactionId;
+
+    @Schema(description = "Ledger account code", example = "USER_1")
+    private String accountCode;
+
+    @Schema(description = "Ledger account name", example = "Policyholder Account #1")
+    private String accountName;
+
+    @Schema(description = "Account type: ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE", example = "LIABILITY")
+    private String accountType;
+
+    @Schema(description = "Reference type: PAYMENT, REFUND, CLAIM_PAYOUT, REVERSAL, ADJUSTMENT", example = "PAYMENT")
+    private String referenceType;
 
     @Schema(description = "Associated payment ID", example = "1")
     private Long paymentId;
@@ -89,6 +107,54 @@ public class LedgerEntryResponse {
 
     public void setEntryId(String entryId) {
         this.entryId = entryId;
+    }
+
+    public Long getJournalId() {
+        return journalId;
+    }
+
+    public void setJournalId(Long journalId) {
+        this.journalId = journalId;
+    }
+
+    public String getJournalNumber() {
+        return journalNumber;
+    }
+
+    public void setJournalNumber(String journalNumber) {
+        this.journalNumber = journalNumber;
+    }
+
+    public String getAccountCode() {
+        return accountCode;
+    }
+
+    public void setAccountCode(String accountCode) {
+        this.accountCode = accountCode;
+    }
+
+    public String getAccountName() {
+        return accountName;
+    }
+
+    public void setAccountName(String accountName) {
+        this.accountName = accountName;
+    }
+
+    public String getAccountType() {
+        return accountType;
+    }
+
+    public void setAccountType(String accountType) {
+        this.accountType = accountType;
+    }
+
+    public String getReferenceType() {
+        return referenceType;
+    }
+
+    public void setReferenceType(String referenceType) {
+        this.referenceType = referenceType;
     }
 
     public String getTransactionId() {

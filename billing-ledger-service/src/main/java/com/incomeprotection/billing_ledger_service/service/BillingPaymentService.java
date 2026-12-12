@@ -34,4 +34,6 @@ public interface BillingPaymentService {
     List<PaymentResponse> getPaymentsByUserId(Long userId, Long authUserId, boolean isAdmin);
 
     PaymentResponse updatePaymentStatus(Long paymentId, PaymentStatusUpdateRequest request);
+
+    PaymentResponse refundPayment(Long paymentId, String reason, Long authUserId, boolean isAdmin);
 }

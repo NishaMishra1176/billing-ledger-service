@@ -145,6 +145,19 @@ public class BillingController {
         return ResponseEntity.ok(ApiResponse.success("Payment status updated successfully", response));
     }
 
+    /**
+     * Refund a successful payment and post double-entry reversal journal.
+     * POST /api/v1/billing/payments/{paymentId}/refund
+     */
+    @PostMapping("/payments/{paymentId}/refund")
+    @Operation(summary = "Refund a successful payment", description = "Marks payment as REFUNDED and posts a balanced double-entry reversal journal")
+    public ResponseEntity<ApiResponse<PaymentResponse>> refundPayment(
+            @PathVariable Long paymentId,
+            @RequestParam(required = false, defaultValue = "Customer requested refund") String reason) {
+        PaymentResponse response = billingPaymentService.refundPayment(paymentId, reason, null, true);
+        return ResponseEntity.ok(ApiResponse.success("Payment refunded and double-entry reversal recorded", response));
+    }
+
     // =========================================================================
     // 4. Ledger Audit Endpoints
     // =========================================================================
@@ -171,5 +184,20 @@ public class BillingController {
             @PathVariable String transactionId) {
         LedgerEntryResponse ledgerEntry = ledgerService.getLedgerEntryByTransactionId(transactionId);
         return ResponseEntity.ok(ApiResponse.success("Ledger entry retrieved successfully", ledgerEntry));
+    }
+
+    @GetMapping("/ledger/journal/{transactionId}")
+    @Operation(summary = "Get double-entry journal by transaction ID", description = "Retrieves balanced DEBIT/CREDIT journal legs for a transaction")
+    public ResponseEntity<ApiResponse<JournalEntryResponse>> getJournalByTransactionId(
+            @PathVariable String transactionId) {
+        JournalEntryResponse journal = ledgerService.getJournalByTransactionId(transactionId, null, true);
+        return ResponseEntity.ok(ApiResponse.success("Double-entry journal retrieved successfully", journal));
+    }
+
+    @GetMapping("/ledger/trial-balance")
+    @Operation(summary = "Get double-entry trial balance", description = "Verifies Total Debits == Total Credits across all accounts")
+    public ResponseEntity<ApiResponse<TrialBalanceResponse>> getTrialBalance() {
+        TrialBalanceResponse trialBalance = ledgerService.getTrialBalance();
+        return ResponseEntity.ok(ApiResponse.success("Trial balance generated successfully", trialBalance));
     }
 }

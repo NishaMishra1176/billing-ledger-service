@@ -5,6 +5,7 @@ import com.incomeprotection.billing_ledger_service.entity.Subscription;
 import com.incomeprotection.billing_ledger_service.entity.SubscriptionStatus;
 import com.incomeprotection.billing_ledger_service.repository.PremiumPlanRepository;
 import com.incomeprotection.billing_ledger_service.repository.SubscriptionRepository;
+import com.incomeprotection.billing_ledger_service.service.LedgerService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -21,15 +22,20 @@ public class DataInitializer implements CommandLineRunner {
 
     private final PremiumPlanRepository premiumPlanRepository;
     private final SubscriptionRepository subscriptionRepository;
+    private final LedgerService ledgerService;
 
     public DataInitializer(PremiumPlanRepository premiumPlanRepository,
-                           SubscriptionRepository subscriptionRepository) {
+                           SubscriptionRepository subscriptionRepository,
+                           LedgerService ledgerService) {
         this.premiumPlanRepository = premiumPlanRepository;
         this.subscriptionRepository = subscriptionRepository;
+        this.ledgerService = ledgerService;
     }
 
     @Override
     public void run(String... args) {
+        ledgerService.ensureDefaultAccounts();
+        log.info("Verified default double-entry chart of accounts.");
         if (premiumPlanRepository.count() == 0) {
             log.info("No premium plans found. Initializing default income protection plans...");
 

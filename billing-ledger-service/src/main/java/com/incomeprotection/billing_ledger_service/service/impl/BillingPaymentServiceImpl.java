@@ -173,7 +173,7 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
         // Prevent duplicate payment processing: If already SUCCESS, return existing record
         if (payment.getStatus() == PaymentStatus.SUCCESS) {
             log.info("Payment with orderId {} already verified and successful. Returning existing record.", request.getRazorpayOrderId());
-            String ledgerEntryId = ledgerEntryRepository.findByTransactionId(payment.getTransactionId())
+            String ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId())
                     .map(LedgerEntry::getEntryId).orElse(null);
             return paymentMapper.toResponse(payment, ledgerEntryId);
         }
@@ -268,7 +268,7 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Payment record not found for Order ID: " + orderId));
 
         validateOwnership(payment.getUserId(), authUserId, isAdmin);
-        String ledgerEntryId = ledgerEntryRepository.findByTransactionId(payment.getTransactionId())
+        String ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId())
                 .map(LedgerEntry::getEntryId).orElse(null);
         return paymentMapper.toResponse(payment, ledgerEntryId);
     }
@@ -290,7 +290,7 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
             Optional<Payment> existing = paymentRepository.findByIdempotencyKey(request.getIdempotencyKey());
             if (existing.isPresent()) {
                 Payment payment = existing.get();
-                String ledgerEntryId = ledgerEntryRepository.findByTransactionId(payment.getTransactionId())
+                String ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId())
                         .map(LedgerEntry::getEntryId).orElse(null);
                 return paymentMapper.toResponse(payment, ledgerEntryId);
             }
@@ -377,7 +377,7 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id: '" + paymentId + "'"));
 
         validateOwnership(payment.getUserId(), authUserId, isAdmin);
-        String ledgerEntryId = ledgerEntryRepository.findByTransactionId(payment.getTransactionId())
+        String ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId())
                 .map(LedgerEntry::getEntryId).orElse(null);
         return paymentMapper.toResponse(payment, ledgerEntryId);
     }
@@ -396,7 +396,7 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
         List<Payment> payments = paymentRepository.findByUserIdOrderByCreatedAtDesc(userId);
         return payments.stream()
                 .map(payment -> {
-                    String ledgerEntryId = ledgerEntryRepository.findByTransactionId(payment.getTransactionId())
+                    String ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId())
                             .map(LedgerEntry::getEntryId).orElse(null);
                     return paymentMapper.toResponse(payment, ledgerEntryId);
                 })
@@ -418,6 +418,9 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
         if (payment.getStatus() == PaymentStatus.SUCCESS && newStatus == PaymentStatus.FAILED) {
             throw new BadRequestException("Cannot change payment status from SUCCESS to FAILED for an already settled payment.");
         }
+        if (newStatus == PaymentStatus.REFUNDED) {
+            return refundPayment(paymentId, request.getFailureReason(), null, true);
+        }
         payment.setStatus(newStatus);
         if (request.getFailureReason() != null) {
             payment.setFailureReason(request.getFailureReason());
@@ -429,12 +432,44 @@ public class BillingPaymentServiceImpl implements BillingPaymentService {
             payment.setLedgerRecorded(true);
             ledgerEntryId = ledgerEntry.getEntryId();
         } else if (payment.isLedgerRecorded()) {
-            ledgerEntryId = ledgerEntryRepository.findByTransactionId(payment.getTransactionId())
+            ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId())
                     .map(LedgerEntry::getEntryId).orElse(null);
         }
 
         Payment updatedPayment = paymentRepository.save(payment);
         return paymentMapper.toResponse(updatedPayment, ledgerEntryId);
+    }
+
+    @Override
+    public PaymentResponse refundPayment(Long paymentId, String reason, Long authUserId, boolean isAdmin) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id: '" + paymentId + "'"));
+
+        validateOwnership(payment.getUserId(), authUserId, isAdmin);
+
+        if (payment.getStatus() == PaymentStatus.REFUNDED) {
+            String ledgerEntryId = ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc(payment.getTransactionId() + "-REFUND")
+                    .map(LedgerEntry::getEntryId).orElse(null);
+            return paymentMapper.toResponse(payment, ledgerEntryId);
+        }
+
+        if (payment.getStatus() != PaymentStatus.SUCCESS) {
+            throw new BadRequestException("Only SUCCESS payments can be refunded. Current status: " + payment.getStatus());
+        }
+
+        payment.setStatus(PaymentStatus.REFUNDED);
+        if (reason != null && !reason.isBlank()) {
+            payment.setFailureReason(reason);
+        }
+        Payment saved = paymentRepository.save(payment);
+
+        var refundJournal = ledgerService.recordRefundLedgerEntry(saved, reason);
+        String refundEntryId = (refundJournal != null && refundJournal.getEntries() != null && !refundJournal.getEntries().isEmpty())
+                ? refundJournal.getEntries().get(0).getEntryId()
+                : null;
+
+        log.info("Refunded payment ID={} (txnId={}) and posted double-entry reversal journal", saved.getId(), saved.getTransactionId());
+        return paymentMapper.toResponse(saved, refundEntryId);
     }
 
     private void validateOwnership(Long resourceUserId, Long authUserId, boolean isAdmin) {

@@ -195,7 +195,7 @@ class BillingPaymentServiceTest {
         existing.setLedgerRecorded(true);
 
         when(paymentRepository.findByIdempotencyKey("IDEM-12345")).thenReturn(Optional.of(existing));
-        when(ledgerEntryRepository.findByTransactionId("TXN-EXISTING-123")).thenReturn(Optional.of(mockLedgerEntry));
+        when(ledgerEntryRepository.findFirstByTransactionIdOrderByIdDesc("TXN-EXISTING-123")).thenReturn(Optional.of(mockLedgerEntry));
 
         PaymentResponse response = billingPaymentService.processPayment(validSuccessRequest);
 
