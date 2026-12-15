@@ -1,0 +1,25 @@
+services:
+  billing-ledger-service:
+    build:
+      context: ./billing-ledger-service
+      dockerfile: Dockerfile
+    image: billing-ledger-service:local
+    ports:
+      - "${PORT:-8082}:8082"
+    environment:
+      PORT: 8082
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${BILLING_DB_NAME:-billing_ledger_db}
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local_dev_only_password}
+      EUREKA_SERVER_URL: ${EUREKA_SERVER_URL:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      USER_POLICY_SERVICE_URL: ${USER_POLICY_SERVICE_URL:-http://user-policy-service:8081}
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL:-http://notification-service:8084}
+    restart: unless-stopped
+
+networks:
+  default:
+    external: true
+    name: microservices
